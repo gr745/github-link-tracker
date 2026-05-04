@@ -1,0 +1,65 @@
+package backend.academy.linktracker.scrapper.jdbc;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+
+import backend.academy.linktracker.scrapper.TestcontainersConfiguration;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.*;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.jdbc.Sql;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"test", "test-jdbc"})
+@Import(TestcontainersConfiguration.class)
+public class DeleteChatTest {
+    @Autowired
+    private WireMockServer wireMock;
+
+    @LocalServerPort
+    private int port;
+
+    private final TestRestTemplate restTemplate = new TestRestTemplate();
+
+    @Test
+    @Sql(executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD, scripts = "classpath:sql/cleanup.sql")
+    void whenAddChatAndDeleteChatAndAddLinkThisChat_thenGetError() {
+        String baseUrl = "http://localhost:" + port;
+        String chatId = "1";
+
+        ResponseEntity<Void> chatResponse =
+                restTemplate.postForEntity(baseUrl + "/tg-chat/" + chatId, null, Void.class);
+        assertThat(chatResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        ResponseEntity<Void> getResponse =
+                restTemplate.exchange(baseUrl + "/tg-chat/" + chatId, HttpMethod.DELETE, null, Void.class);
+
+        assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        wireMock.stubFor(get(urlPathMatching("/repos/[\\w.-]+/[\\w.-]+"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"updated_at\": \"2025-03-15T10:00:00Z\"}")));
+
+        String myAppUrl = "http://localhost:" + port + "/links";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Tg-Chat-Id", "1");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("link", "https://github.com/owner/repo");
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+        ResponseEntity<Map> response = restTemplate.postForEntity(myAppUrl, entity, Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+}

@@ -1,0 +1,37 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: scrapper
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/scrapper
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+  liquibase:
+    enabled: true
+    change-log: file:./migrations/db.changelog-master.xml
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+app:
+  stackoverflow:
+    key: ${STACKOVERFLOW_KEY:placeholder}
+    access-token: ${STACKOVERFLOW_ACCESS_KEY:placeholder}
+    base-url: "https://api.stackexchange.com/2.3"
+  github:
+    token: ${GITHUB_TOKEN:placeholder}
+    base-url: "https://api.github.com"
+  bot:
+    base-url: "http://localhost:8080"
+  access-type: "orm"
+  scheduler:
+    interval: 10000
+    batch-size: 500
+    parallel-threads: 4

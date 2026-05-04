@@ -1,0 +1,29 @@
+services:
+  postgresql:
+    image: postgres:15-alpine
+    container_name: linktracker-db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: scrapper
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d scrapper" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+volumes:
+  postgres_data:
+
+networks:
+  backend:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/16
